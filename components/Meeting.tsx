@@ -47,13 +47,21 @@ function Words({ a }: { a: Answer }) {
   );
 }
 
-/** What each AI seat answered, in the order in which they speak. `running` while the meeting is still on. */
-export function Meeting({ answers, running = false }: { answers: Answers; running?: boolean }) {
+type Props = {
+  answers: Answers;
+  /** Whether the meeting is still to come, going on, or over. */
+  stage?: "ahead" | "on" | "over";
+  /** What to say while no seat has answered. */
+  silence?: string;
+};
+
+/** What each AI seat answered, in the order in which they speak. */
+export function Meeting({ answers, stage = "over", silence = "No seat answered." }: Props) {
   const [chosen, setChosen] = useState<string | null>(null);
   const spoken = STEPS.flatMap((s) => s.seats).filter((id) => answers[id]);
   const stopped = spoken.findLast((id) => verdict(answers[id])?.tone === "bad"); // whoever stopped the trade has the most to say
   const open = chosen && answers[chosen] ? chosen : (stopped ?? spoken.at(-1) ?? null);
-  const current = STEPS.findIndex((s) => s.seats.some((id) => !answers[id]));
+  const current = stage === "on" ? STEPS.findIndex((s) => s.seats.some((id) => !answers[id])) : -1;
   return (
     <div className="meeting">
       <ol className="steps">
@@ -68,7 +76,7 @@ export function Meeting({ answers, running = false }: { answers: Answers; runnin
                   <li key={id}>
                     <button type="button" disabled={!a} aria-pressed={open === id} onClick={() => setChosen(id)}>
                       <span>{SEATS[id].title}</span>
-                      {!a ? <span className="wait">{!running ? "no answer" : i === current ? "thinking" : "waiting"}</span> : said ? <Verdict tone={said.tone}>{said.word}</Verdict> : <Chance value={a.chance_of_profit ?? 0} />}
+                      {!a ? <span className="wait">{stage === "over" ? "no answer" : i === current ? "thinking" : "waiting"}</span> : said ? <Verdict tone={said.tone}>{said.word}</Verdict> : <Chance value={a.chance_of_profit ?? 0} />}
                     </button>
                     {a && open === id && (
                       <div className="words inline">
@@ -89,7 +97,7 @@ export function Meeting({ answers, running = false }: { answers: Answers; runnin
             <Words a={answers[open]} />
           </>
         ) : (
-          <p className="wait">{running ? "The first answers take about half a minute." : "No seat answered."}</p>
+          <p className="wait">{silence}</p>
         )}
       </div>
       <p className="hint">

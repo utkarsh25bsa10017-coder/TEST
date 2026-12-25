@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BOOK_IDS, BOOKS, optionOf } from "@/lib/day";
 import { clock, count, date, longDate, pct, pctSigned, rs, whole } from "@/lib/format";
 import type { Account, BookId, Rehearsal, Signal, Story } from "@/lib/types";
@@ -87,6 +87,7 @@ function Totals({ accounts }: { accounts: Record<BookId, Account> }) {
 }
 
 export function Trades({ rehearsal }: { rehearsal: Rehearsal }) {
+  const panel = useRef<HTMLDivElement>(null);
   const live = useLive();
   const firm = live.state === "ok" ? live.firm : null;
   const { signals, accounts } = firm ?? rehearsal;
@@ -98,6 +99,14 @@ export function Trades({ rehearsal }: { rehearsal: Rehearsal }) {
   const [story, again] = useStory(row, here && { ...here, path: day!.path });
   const line = accounts.firm.line;
   const missed = firm?.missed ?? [];
+  const choose = (e: React.MouseEvent, id: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // opens another tab or window
+    e.preventDefault();
+    window.history.pushState(null, "", `#${id}`); // Next adds its own notes to this entry, which the Back button needs
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    const y = panel.current!.getBoundingClientRect().top;
+    if (y < 0 || y > window.innerHeight * 0.66) panel.current!.scrollIntoView();
+  };
 
   return (
     <>
@@ -130,7 +139,7 @@ export function Trades({ rehearsal }: { rehearsal: Rehearsal }) {
             <ul>
               {rows.map((s) => (
                 <li key={s.id}>
-                  <a href={`#${s.id}`} aria-current={s.id === row.id ? "true" : undefined}>
+                  <a href={`#${s.id}`} aria-current={s.id === row.id ? "true" : undefined} onClick={(e) => choose(e, s.id)}>
                     <span>
                       {date(s.day).slice(0, -5)}, {clock(s.at)}
                     </span>
@@ -144,7 +153,10 @@ export function Trades({ rehearsal }: { rehearsal: Rehearsal }) {
               ))}
             </ul>
           </nav>
-          <div className="panel">
+          <div className="panel" ref={panel}>
+            {rows.map((s) => (
+              <span key={s.id} id={s.id} className="target" />
+            ))}
             {story === "loading" && <p>Loading this trade…</p>}
             {story === "failed" && (
               <>

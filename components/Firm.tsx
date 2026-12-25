@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { STEPS } from "@/lib/day";
 import { pct, pctSigned, sentence } from "@/lib/format";
 import type { Evidence, Limits, Rehearsal, Said, Seat } from "@/lib/types";
@@ -70,7 +71,7 @@ const WIDE = ["owner", "ceo", "cio"];
 /** Shown on a wide screen until a seat is chosen. */
 const FIRST = "cio";
 
-type Tree = { org: Seat[]; chosen: string | null; choose: (id: string) => void; seats: Record<string, Said> };
+type Tree = { org: Seat[]; chosen: string | null; choose: (id: string, button: HTMLElement) => void; seats: Record<string, Said> };
 const under = (org: Seat[], boss: string) => org.filter((s) => s.boss === boss);
 
 /** How many columns of the chart someone's people take up. */
@@ -84,7 +85,7 @@ function columns(org: Seat[], id: string): number {
 function Place({ seat, ...t }: Tree & { seat: Seat }) {
   return (
     <>
-      <button type="button" className={`seat ${seat.kind}${t.chosen === null && seat.id === FIRST ? " first" : ""}`} aria-pressed={t.chosen === seat.id} onClick={() => t.choose(seat.id)}>
+      <button type="button" className={`seat ${seat.kind}${t.chosen === null && seat.id === FIRST ? " first" : ""}`} aria-pressed={t.chosen === seat.id} onClick={(e) => t.choose(seat.id, e.currentTarget)}>
         <span>{seat.title}</span>
         {TURN[seat.id] && (
           <b>
@@ -170,10 +171,16 @@ export function Firm({ org, rehearsal }: { org: Evidence["org"]; rehearsal: Rehe
   const [chosen, setChosen] = useState<string | null>(null);
   const beside = useRef<HTMLDivElement>(null);
   const seat = org.find((s) => s.id === (chosen ?? FIRST))!;
-  const choose = (id: string) => {
-    const wide = window.matchMedia("(min-width: 62rem)").matches;
-    setChosen(id === chosen && !wide ? null : id); // on a phone the details open and close in place
-    if (wide) requestAnimationFrame(() => beside.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  const choose = (id: string, button: HTMLElement) => {
+    if (window.matchMedia("(min-width: 62rem)").matches) {
+      setChosen(id);
+      requestAnimationFrame(() => beside.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+      return;
+    }
+    // On a phone the details open and close in place. The seat that was tapped stays under the finger.
+    const y = button.getBoundingClientRect().top;
+    flushSync(() => setChosen(id === chosen ? null : id));
+    window.scrollBy({ top: button.getBoundingClientRect().top - y, behavior: "instant" });
   };
   const ai = org.filter((s) => s.kind === "ai").length;
   return (

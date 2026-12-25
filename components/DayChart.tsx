@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { BOOK_IDS, CHECKS, optionOf, priceAt } from "@/lib/day";
 import { clock, clockAt, longDate, minuteOf, pctSigned, whole } from "@/lib/format";
 import type { BookId, Day, Story } from "@/lib/types";
+import { Tip, usePointer } from "./Tip";
 import { nice, useWidth } from "./useWidth";
 
 const HOURS: [number, string][] = [
@@ -35,7 +36,6 @@ type Props = {
 export function DayChart({ day, n, top, onPick, title = "", blind = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const W = useWidth(box);
-  const [over, setOver] = useState<number | null>(null);
   const clip = useId();
   const { c, lo, hi, open } = day.path!;
   const total = lo.length;
@@ -56,11 +56,11 @@ export function DayChart({ day, n, top, onPick, title = "", blind = false }: Pro
     return d;
   };
   const band = `${line(hi, 1, total)}${[...lo.keys()].reverse().map((k) => `L${x(k + 1).toFixed(1)} ${y(lo[k]).toFixed(1)}`).join("")}Z`;
-  const held = day.signals
-    .filter((s) => s.i <= n)
+  const trades = day.signals
     .map((s) => ({ s, who: drawn(s) }))
     .filter((t): t is { s: Story; who: BookId } => t.who !== null)
     .map(({ s, who }) => ({ s, who, from: minuteOf(s.books[who].in!), to: s.books[who].out ? minuteOf(s.books[who].out!) : c.length }));
+  const held = trades.filter((t) => t.s.i <= n);
 
   // The name of the band goes where the line is not.
   const late = c.slice(Math.floor(total * 0.6));
@@ -76,26 +76,21 @@ export function DayChart({ day, n, top, onPick, title = "", blind = false }: Pro
     return under ? Math.max(...near) + 20 : Math.min(...near) - 11;
   };
 
-  const find = (e: React.PointerEvent) => {
-    const r = box.current!.getBoundingClientRect();
-    return Math.max(1, Math.min(top, Math.round(((e.clientX - r.left - L) / (W - L - R)) * total)));
-  };
+  const [over, on] = usePointer(box, (px) => Math.max(1, Math.min(top, Math.round(((px - L) / (W - L - R)) * total))), onPick);
   const at = onPick && over === n ? null : over; // the chosen minute is already described on the page
   const pill = Math.max(L + 34, Math.min(W - R - 34, x(n)));
-  const tipLeft = at !== null && x(at) > W * 0.6;
 
-  const others = held.some((h) => h.who !== "firm");
   return (
     <>
-    {held.length > 0 && (
+    {trades.length > 0 && (
       <p className="legend">
-        {held.some((h) => h.who === "firm") && (
+        {trades.some((h) => h.who === "firm") && (
           <span>
             <i className="key firm" />
             The firm holds an option
           </span>
         )}
-        {others && (
+        {trades.some((h) => h.who !== "firm") && (
           <span>
             <i className="key copy" />
             Only the accounts without AI hold one
@@ -110,17 +105,7 @@ export function DayChart({ day, n, top, onPick, title = "", blind = false }: Pro
         height={H}
         role="img"
         aria-label={`The SENSEX on ${longDate(day.date)} against its usual range for each minute, up to ${clockAt(n)}`}
-        onPointerMove={(e) => {
-          setOver(find(e));
-          if (e.buttons && onPick) onPick(find(e));
-        }}
-        onPointerDown={(e) => {
-          if (e.pointerType === "mouse") e.currentTarget.setPointerCapture(e.pointerId);
-          onPick?.(find(e));
-        }}
-        onPointerLeave={() => setOver(null)}
-        onPointerUp={(e) => e.pointerType !== "mouse" && setOver(null)}
-        onPointerCancel={() => setOver(null)}
+        {...on}
       >
         <clipPath id={clip}>
           <rect x={L} y={T - 8} width={W - L - R} height={floor - T + 8} />
@@ -201,7 +186,7 @@ export function DayChart({ day, n, top, onPick, title = "", blind = false }: Pro
         <rect x={L} y={T} width={W - L - R} height={floor + LANE - T} fill="transparent" />
       </svg>
       {at !== null && (!blind || at <= n) && (
-        <div className="tip" style={tipLeft ? { right: W - x(at) + 12, top: T + 6 } : { left: x(at) + 12, top: T + 6 }}>
+        <Tip x={x(at)} top={T + 6} width={W}>
           <strong>{clockAt(at)}</strong>
           <dl>
             <dt>SENSEX</dt>
@@ -224,7 +209,7 @@ export function DayChart({ day, n, top, onPick, title = "", blind = false }: Pro
                 </div>
               ))}
           </dl>
-        </div>
+        </Tip>
       )}
     </div>
     {onPick && (

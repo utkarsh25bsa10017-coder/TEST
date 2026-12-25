@@ -74,7 +74,8 @@ ol {
   padding: 0;
   list-style: none;
 }
-h1 {
+h1,
+.lead .h1 {
   font-size: clamp(2.1rem, 1.3rem + 3.4vw, 3.6rem);
   font-weight: 620;
   font-stretch: 108%;
@@ -215,6 +216,9 @@ main {
   text-underline-offset: 0.18em;
   white-space: nowrap;
 }
+.panel .quiet {
+  white-space: normal;
+}
 .weave {
   height: 16px;
   background: linear-gradient(90deg, var(--firm), var(--copy) 50%, var(--chase));
@@ -278,7 +282,21 @@ html[data-member] .holding {
 .lead p.hint {
   font-size: 1rem;
 }
+/* Everything the headline can say lies in one spot, so that the page below it stays put while a day plays. */
+.stacked > div {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  grid-area: 1 / 1;
+}
+.ghost {
+  visibility: hidden;
+}
+main:focus-visible {
+  outline: none;
+}
 .panel {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
@@ -573,6 +591,10 @@ input[type="range"]::-moz-range-thumb {
   background: var(--tint);
   font-weight: 600;
 }
+.steps button > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .steps button > :last-child {
   flex: none;
 }
@@ -588,7 +610,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .scale {
   position: relative;
-  width: 6.5rem;
+  width: min(6.5rem, 27vw);
   height: 2px;
   background: var(--mute);
 }
@@ -719,6 +741,13 @@ tbody tr:last-child > * {
 }
 .list a:hover {
   background: var(--tint);
+}
+.list a:focus-visible {
+  outline-offset: -3px; /* inside, because the list cuts off what sticks out */
+}
+.target {
+  position: absolute;
+  inset: 0 auto auto 0;
 }
 .list a[aria-current] {
   background: var(--note);
@@ -999,7 +1028,7 @@ tbody tr:last-child > * {
 
 .house {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: 1.25rem 2rem;
 }
 .house dt {
@@ -1066,7 +1095,7 @@ tbody tr:last-child > * {
 }
 .tried {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
   gap: 1.5rem 2.25rem;
 }
 .tried li {
@@ -1247,6 +1276,9 @@ tbody tr:last-child > * {
   }
 }
 @media (max-width: 47rem) {
+  html {
+    scroll-padding-bottom: 5rem; /* so that nothing in focus hides behind the menu */
+  }
   body {
     padding-bottom: calc(3.6rem + env(safe-area-inset-bottom));
   }
@@ -1274,9 +1306,14 @@ tbody tr:last-child > * {
   .nav a {
     display: grid;
     place-items: center;
+    flex: 1;
+    min-width: 0;
     min-height: 3rem;
-    padding: 0.25rem 0.5rem;
+    padding: 0.25rem 0.1rem;
     font-size: 0.97rem;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
   }
   .nav a[aria-current] {
     box-shadow: inset 0 3px 0 var(--firm);
@@ -1287,7 +1324,7 @@ tbody tr:last-child > * {
     gap: 0.6rem;
   }
   .banknote {
-    min-height: 7.6rem;
+    min-height: 7.8rem;
     padding: 0.8rem 0.9rem;
   }
   .banknote.firm {

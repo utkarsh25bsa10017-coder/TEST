@@ -6,7 +6,13 @@ import { useState } from "react";
 import { useLive } from "./Live";
 
 /** Shown until the owner has linked the bot to this site. */
-function Connect({ unlinked, again }: { unlinked: boolean; again: () => void }) {
+function Connect({ unlinked, again }: { unlinked: boolean; again: () => Promise<string> }) {
+  const [note, setNote] = useState("");
+  const check = async () => {
+    setNote("Checking");
+    const now = await again();
+    setNote(now === "down" ? "The site could not be reached. Try again in a minute." : now === (unlinked ? "unlinked" : "new") ? "Checked. Nothing has changed yet." : "");
+  };
   return (
     <>
       <section className="lead">
@@ -31,9 +37,12 @@ function Connect({ unlinked, again }: { unlinked: boolean; again: () => void }) 
           </li>
           <li>Come back here and sign in with it.</li>
         </ol>
-        <button type="button" className="main" onClick={again}>
+        <button type="button" className="main" onClick={() => void check()}>
           Check again
         </button>
+        <p role="status" className="hint">
+          {note}
+        </p>
       </section>
     </>
   );
@@ -50,7 +59,7 @@ export function SignIn() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (state === "unlinked" || state === "new") return <Connect unlinked={state === "unlinked"} again={() => void reload()} />;
+  if (state === "unlinked" || state === "new") return <Connect unlinked={state === "unlinked"} again={reload} />;
   if (state === "ok" && !busy) {
     return (
       <section className="lead">

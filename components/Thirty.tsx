@@ -6,15 +6,19 @@ import { bets, simulate, withoutBest, type Bet } from "@/lib/sim";
 import type { Evidence } from "@/lib/types";
 import { Lines } from "./Lines";
 import { Figures } from "./Table";
+import { Tip, usePointer } from "./Tip";
 import { useWidth } from "./useWidth";
 
 const [FLOOR, CEILING] = [-1, 1.5];
+/** The chart of the money cannot show zero, because its steps are times ten. */
+const LOWEST = 5000;
+/** While some money is left, almost everything must not be rounded to everything: 99.7%, not 100%. */
+const lost = (x: number, left: number) => (Math.abs(x) > 0.99 && Math.round(left) ? pct(Math.trunc(x * 1000) / 1000, 1) : pct(x));
 
 /** Each week's change in the account. The scale stays put, so a bigger bet visibly makes bigger weeks both ways. */
 function Weeks({ change, weeks, target }: { change: number[]; weeks: string[]; target: number }) {
   const box = useRef<HTMLDivElement>(null);
   const W = useWidth(box);
-  const [at, setAt] = useState<number | null>(null);
   const small = W < 600;
   const H = small ? 230 : 280;
   const [L, R, T, B] = [small ? 48 : 58, 4, 18, 24];
@@ -24,14 +28,10 @@ function Weeks({ change, weeks, target }: { change: number[]; weeks: string[]; t
   const top = change.indexOf(Math.max(...change));
   const years = weeks.map((d, i) => ({ i, year: d.slice(0, 4) })).filter((d, k, v) => !k || v[k - 1].year !== d.year);
   const gap = step > 5 ? 2 : step > 3 ? 1 : 0.5;
-  const find = (e: React.PointerEvent) => {
-    const r = box.current!.getBoundingClientRect();
-    setAt(Math.max(0, Math.min(weeks.length - 1, Math.floor((e.clientX - r.left - L) / step))));
-  };
-  const off = () => setAt(null);
+  const [at, on] = usePointer(box, (px) => Math.max(0, Math.min(weeks.length - 1, Math.floor((px - L) / step))));
   return (
     <div className="chart" ref={box} style={{ height: H }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Change in the account in each of ${weeks.length} weeks, against a target of ${pctSigned(target)}`} onPointerMove={find} onPointerDown={find} onPointerLeave={off} onPointerCancel={off}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`Change in the account in each of ${weeks.length} weeks, against a target of ${pctSigned(target)}`} {...on}>
         {[-1, -0.5, 0, 0.5, 1, 1.5].map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v ? "var(--line)" : "var(--soft)"} />
@@ -62,13 +62,13 @@ function Weeks({ change, weeks, target }: { change: number[]; weeks: string[]; t
         <rect x={L} y={T} width={W - L - R} height={H - T - B} fill="transparent" />
       </svg>
       {at !== null && (
-        <div className="tip" style={x(at) > W * 0.55 ? { right: W - x(at) + 12, top: T } : { left: x(at) + step + 12, top: T }}>
+        <Tip x={x(at)} gap={step + 12} top={T} width={W}>
           <strong>Week of {date(weeks[at])}</strong>
           <dl>
             <dt>Change</dt>
             <dd>{pctSigned(change[at], 1)}</dd>
           </dl>
-        </div>
+        </Tip>
       )}
     </div>
   );
@@ -78,7 +78,6 @@ function Weeks({ change, weeks, target }: { change: number[]; weeks: string[]; t
 function Sorted({ all, best }: { all: Bet[]; best: number }) {
   const box = useRef<HTMLDivElement>(null);
   const W = useWidth(box);
-  const [at, setAt] = useState<number | null>(null);
   const sorted = useMemo(() => [...all].sort((a, b) => b.ret - a.ret), [all]);
   const small = W < 600;
   const H = small ? 240 : 300;
@@ -89,14 +88,10 @@ function Sorted({ all, best }: { all: Bet[]; best: number }) {
   const x = (i: number) => L + step * i;
   const losers = sorted.findIndex((t) => t.ret < 0);
   const gap = step > 4 ? 1 : 0.4;
-  const find = (e: React.PointerEvent) => {
-    const r = box.current!.getBoundingClientRect();
-    setAt(Math.max(0, Math.min(sorted.length - 1, Math.floor((e.clientX - r.left - L) / step))));
-  };
-  const off = () => setAt(null);
+  const [at, on] = usePointer(box, (px) => Math.max(0, Math.min(sorted.length - 1, Math.floor((px - L) / step))));
   return (
     <div className="chart" ref={box} style={{ height: H }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${sorted.length} tested trades from best to worst, as a percentage of the price paid`} onPointerMove={find} onPointerDown={find} onPointerLeave={off} onPointerCancel={off}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${sorted.length} tested trades from best to worst, as a percentage of the price paid`} {...on}>
         {[-1, 0, 1, 2, 3, 4].map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v ? "var(--line)" : "var(--soft)"} />
@@ -122,7 +117,7 @@ function Sorted({ all, best }: { all: Bet[]; best: number }) {
         <rect x={L} y={T} width={W - L - R} height={H - T - B} fill="transparent" />
       </svg>
       {at !== null && (
-        <div className="tip" style={x(at) > W * 0.55 ? { right: W - x(at) + 12, top: T } : { left: x(at) + step + 12, top: T }}>
+        <Tip x={x(at)} gap={step + 12} top={T} width={W}>
           <strong>
             Number {at + 1} of {sorted.length}
           </strong>
@@ -130,7 +125,7 @@ function Sorted({ all, best }: { all: Bet[]; best: number }) {
             <dt>{date(sorted[at].date)}</dt>
             <dd>{pctSigned(sorted[at].ret, 0)}</dd>
           </dl>
-        </div>
+        </Tip>
       )}
     </div>
   );
@@ -179,11 +174,11 @@ export function Thirty({ rule }: { rule: Evidence["rule"] }) {
           </div>
           <div>
             <dt>Biggest fall</dt>
-            <dd>{pct(run.fall)}</dd>
+            <dd>{lost(run.fall, run.end)}</dd>
           </div>
           <div>
             <dt>Worst week</dt>
-            <dd>{pct(run.worst)}</dd>
+            <dd>{lost(run.worst, run.end)}</dd>
           </div>
         </dl>
         <h2>Change in each week</h2>
@@ -193,8 +188,11 @@ export function Thirty({ rule }: { rule: Evidence["rule"] }) {
         </p>
         <Weeks change={run.change} weeks={rule.weeks} target={rule.target} />
         <h2>Money in the account</h2>
-        <p className="hint">{ruined ? `By week ${run.broke} less than a tenth of the money was left.` : "Each line up the side is ten times the one below it."}</p>
-        <Lines label={`The account at the end of each week when ${stake}% is bet on every trade`} dates={rule.weeks} height={240} log={[5000, 5e7]} format={rsShort} tick={rsRound} mark={{ value: rule.capital, name: "Start" }} lines={[{ id: "money", name: "Account", colour: "var(--firm)", values: run.ends }]} />
+        <p className="hint">
+          {ruined ? `By week ${run.broke} less than a tenth of the money was left.` : "Each line up the side is ten times the one below it."}
+          {Math.min(...run.ends) < LOWEST && ` The lowest line stands for ${rs(LOWEST)} or less.`}
+        </p>
+        <Lines label={`The account at the end of each week when ${stake}% is bet on every trade`} dates={rule.weeks} height={240} log={[LOWEST, 5e7]} format={rsShort} tick={rsRound} mark={{ value: rule.capital, name: "Start" }} lines={[{ id: "money", name: "Account", colour: "var(--firm)", values: run.ends }]} />
         <Figures
           name="Compare bet sizes in a table"
           head={["Bet", "Weeks at +30%", "Became", "Without the best 8", "Biggest fall"]}

@@ -156,6 +156,18 @@ export function cutShort(day: Day, n: number): Told {
   return { title: `The record stops at ${clockAt(n)}`, text: [`The firm was stopped before the day was over.${held}`, "Start it again on the Mac with ./firm.sh, and it completes the day. Until then it misses new signals."] };
 }
 
+/** Everything the headline says while a day is played back, each in its longest version. */
+export function headlines(day: Day, top = END): Told[] {
+  const long = new Map<string, Told>();
+  const size = (t: Told) => t.title.length + t.text.join("").length;
+  for (let n = 1; n <= top; n++) {
+    const t = tell(day, n);
+    const kind = [t.title, ...t.text].join(" ").replace(/[\d.,:]+/g, "0"); // the same words with other figures
+    if (size(t) > size(long.get(kind) ?? { title: "", text: [] })) long.set(kind, t);
+  }
+  return [...long.values()];
+}
+
 /** The moments of a day worth jumping to. */
 export function moments(day: Day): { n: number; label: string }[] {
   const out = day.signals.flatMap((s) => {

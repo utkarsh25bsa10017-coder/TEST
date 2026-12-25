@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { answersAt, cutShort, END, heardAt, moments, phase, playback, tell, type Spot } from "@/lib/day";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { answersAt, cutShort, END, headlines, heardAt, moments, phase, playback, tell, type Spot, type Told } from "@/lib/day";
 import { clock, clockAt, sentence } from "@/lib/format";
 import type { Account, Answers, BookId, Day, Now } from "@/lib/types";
 import { DayChart } from "./DayChart";
@@ -11,6 +11,7 @@ import { Notes } from "./Notes";
 
 /** The replay starts at 10:30 am, half an hour before the first check. */
 const START = 75;
+/** True once the day has played by itself, or once someone has taken the controls. */
 let played = false;
 
 type Props = {
@@ -19,42 +20,63 @@ type Props = {
   chase: number;
   /** Given while the firm is running: what it is doing now, and the answers of a meeting that is still on. */
   live?: { now: Now | null; heard: Answers };
-  /** Play the day once when the page opens. */
+  /** Play the day once, when its chart comes into view. */
   autoplay?: boolean;
   children?: React.ReactNode;
 };
 
+function Headline({ title, text, ghost = false }: Told & { ghost?: boolean }) {
+  return (
+    <div className={ghost ? "ghost" : undefined} aria-hidden={ghost || undefined}>
+      {ghost ? <p className="h1">{title}</p> : <h1>{title}</h1>}
+      {text.map((x) => (
+        <p key={x}>{x}</p>
+      ))}
+    </div>
+  );
+}
+
 /** One day: what the firm was doing at the chosen minute, the three accounts, the chart and the meeting. */
 export function DayView({ day, accounts, chase, live, autoplay = false, children }: Props) {
   const top = Math.min(day.path!.c.length, END);
-  const [spot, setSpot] = useState<Spot | null>(() => (autoplay && !played ? { n: START, heard: 0 } : null)); // null is the newest minute
+  const [spot, setSpot] = useState<Spot | null>(null); // null is the newest minute
   const [playing, setPlaying] = useState(false);
-  const from = useRef(START);
+  const film = useRef({ from: START, ms: 0 }); // the minute at which the playback began, and how long it has run
+  const panel = useRef<HTMLElement>(null);
 
   const n = Math.min(spot?.n ?? top, top);
   const latest = Boolean(live) && spot === null;
 
   useEffect(() => {
-    if (!autoplay || played) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = setTimeout(
-      () => {
-        played = true;
-        if (still) setSpot(null);
-        else setPlaying(true);
+    if (!autoplay || played || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+      if (played) return;
+      played = true;
+      setPlaying(true);
+    };
+    const eye = new IntersectionObserver(
+      ([x]) => {
+        clearTimeout(soon);
+        if (x.isIntersecting) soon = setTimeout(start, 600);
       },
-      still ? 0 : 900,
+      { threshold: 0.75 },
     );
-    return () => clearTimeout(t);
+    eye.observe(panel.current!.querySelector(".chart")!);
+    return () => {
+      clearTimeout(soon);
+      eye.disconnect();
+    };
   }, [autoplay]);
 
   useEffect(() => {
     if (!playing) return;
-    const began = performance.now();
-    let last = from.current;
+    let before = performance.now();
     let frame = requestAnimationFrame(function tick(t) {
-      const x = playback(day, from.current, Math.max(0, t - began), top);
-      last = x.n;
+      const f = film.current;
+      f.ms += Math.max(0, Math.min(100, t - before)); // a tab in the background draws nothing, and the day waits for it
+      before = t;
+      const x = playback(day, f.from, f.ms, top);
       if (x.n >= top) {
         setSpot(null);
         setPlaying(false);
@@ -63,41 +85,46 @@ export function DayView({ day, accounts, chase, live, autoplay = false, children
       setSpot((old) => (old?.n === x.n && old.heard === x.heard ? old : x));
       frame = requestAnimationFrame(tick);
     });
-    return () => {
-      cancelAnimationFrame(frame);
-      from.current = last; // someone who looks at another page finds the day where they left it
-    };
+    return () => cancelAnimationFrame(frame);
   }, [playing, day, top]);
 
   const go = (k: number | null) => {
+    played = true;
     setPlaying(false);
-    const s = k === null ? null : day.signals.findLast((x) => x.i <= k);
-    setSpot(k === null || k >= top ? null : { n: Math.max(1, k), heard: s ? heardAt(s, k) : 0 });
+    if (k === null || k >= top) return setSpot(null);
+    const from = Math.max(1, k);
+    const s = day.signals.findLast((x) => x.meeting && x.i <= from);
+    film.current = { from, ms: 0 };
+    setSpot({ n: from, heard: s ? heardAt(s, from) : 0 });
   };
   const play = () => {
-    if (playing) return setPlaying(false);
-    from.current = n < top ? n : top > START + 30 ? START : 1;
-    setPlaying(true);
+    played = true;
+    if (!playing && n >= top) film.current = { from: top > START + 30 ? START : 1, ms: 0 };
+    setPlaying(!playing);
   };
 
-  const { title, text } = !live && spot === null && top < END ? cutShort(day, n) : tell(day, n, latest ? { now: live!.now } : undefined);
+  const told = !live && spot === null && top < END ? cutShort(day, n) : tell(day, n, latest ? { now: live!.now } : undefined);
+  // Hidden copies of everything it will say hold the headline's height, so that the chart stays put while the day plays.
+  const hold = autoplay || playing || spot !== null;
+  const ghosts = useMemo(() => (hold ? headlines(day, top) : []), [hold, day, top]);
   const s = day.signals.findLast((x) => x.i <= n && (x.meeting || (latest && phase(x, n, "firm", true) === "deciding")));
+  const ahead = !s && !latest && day.signals.some((x) => x.meeting); // the page keeps its length until the meeting comes
   const deciding = s ? phase(s, n, "firm", latest) === "deciding" : false;
-  const answers = !s ? null : latest && deciding ? live!.heard : answersAt(s, latest ? 5 : playing ? (spot?.heard ?? 5) : heardAt(s, n));
+  const answers = !s ? {} : latest && deciding ? live!.heard : answersAt(s, latest ? 5 : (spot?.heard ?? 5));
 
   return (
     <>
-      <section className="lead" aria-live={playing ? "off" : "polite"}>
-        <h1>{title}</h1>
-        {text.map((x) => (
-          <p key={x}>{x}</p>
+      <section className="lead stacked" aria-live={playing ? "off" : "polite"}>
+        <Headline {...told} />
+        {ghosts.map((x) => (
+          <Headline key={[x.title, ...x.text].join()} ghost {...x} />
         ))}
       </section>
       <Notes accounts={accounts} day={day} n={n} latest={latest} chase={chase} />
-      <section className="panel">
+      <section className="panel" ref={panel}>
         <h2>{live ? "The SENSEX today" : "The SENSEX that day"}</h2>
         <p className="hint">The line is the SENSEX, as a distance from its open. The shaded area is its usual range for that time of day. A trade starts when the line has just left that range at a half-hour check from 11:00 am to 2:00 pm.</p>
-        <DayChart day={day} n={n} top={top} onPick={go} blind={playing} title={title} />
+        <DayChart day={day} n={n} top={top} onPick={go} blind={playing} title={told.title} />
         <div className="controls">
           <button type="button" className="play" onClick={play}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -117,14 +144,21 @@ export function DayView({ day, accounts, chase, live, autoplay = false, children
           </button>
         </div>
       </section>
-      {s && answers && (
+      {(s || ahead) && (
         <section className="panel">
-          <h2>{deciding ? `The ${clock(s.at)} meeting is on` : `The ${clock(s.at)} meeting`}</h2>
-          {s.meeting?.failed && !deciding && <p>{sentence(s.meeting.failed)}</p>}
-          <Meeting key={s.id} answers={answers} running={deciding} />
-          {!deciding && (
+          <h2>{!s ? "No meeting yet" : deciding ? `The ${clock(s.at)} meeting is on` : `The ${clock(s.at)} meeting`}</h2>
+          {s?.meeting?.failed && !deciding && <p>{sentence(s.meeting.failed)}</p>}
+          <Meeting
+            key={s?.id}
+            answers={answers}
+            stage={ahead ? "ahead" : deciding ? "on" : "over"}
+            silence={ahead ? "The AI seats meet when the rule wants to trade." : !deciding ? "No seat answered." : latest ? "The first answers take about half a minute." : playing ? "" : "Press Play to hear them one by one."}
+          />
+          {s && !deciding && (
             <p>
-              <Link href={`/trades#${s.id}`}>Read the whole story of this trade</Link>
+              <Link className="quiet" href={`/trades#${s.id}`}>
+                Read the whole story of this trade
+              </Link>
             </p>
           )}
         </section>

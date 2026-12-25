@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { LiveProvider } from "@/components/Live";
 import { RosettePlate } from "@/components/Rosette";
+import { Skip } from "@/components/Skip";
 import { Top } from "@/components/Top";
 import { MEMBER } from "@/lib/member";
 import "./globals.css";
@@ -31,13 +32,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: before }} />
       </head>
       <body>
-        <a className="skip" href="#main">
-          Skip to the page
-        </a>
+        <Skip />
         <RosettePlate />
         <LiveProvider>
           <Top />
-          <main id="main">{children}</main>
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
         </LiveProvider>
         <footer className="foot">
           <p>

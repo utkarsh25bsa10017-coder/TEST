@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { date } from "@/lib/format";
+import { Tip, usePointer } from "./Tip";
 import { nice, useWidth } from "./useWidth";
 
 export type Line = { id: string; name: string; colour: string; values: number[]; /** Drawn in the background. */ quiet?: boolean };
@@ -23,7 +24,6 @@ type Props = {
 export function Lines({ label, dates, lines, format, tick = format, log, height = 300, mark }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const W = useWidth(box);
-  const [at, setAt] = useState<number | null>(null);
   const small = W < 600;
   const H = small ? Math.min(height, 260) : height;
   const [L, R, T, B] = [small ? 62 : 74, 10, 10, 24];
@@ -40,14 +40,10 @@ export function Lines({ label, dates, lines, format, tick = format, log, height 
   const named = lines.filter((l) => !l.quiet);
   const tail = named.flatMap((l) => l.values.slice(-Math.ceil(l.values.length / 8)));
   const over = mark ? tail.filter((v) => v > mark.value).length > tail.length / 2 : false; // the mark's name goes to the emptier side
-  const find = (e: React.PointerEvent) => {
-    const r = box.current!.getBoundingClientRect();
-    setAt(Math.max(0, Math.min(dates.length - 1, Math.round(((e.clientX - r.left - L) / (W - L - R)) * (dates.length - 1)))));
-  };
-  const off = () => setAt(null);
+  const [at, on] = usePointer(box, (px) => Math.max(0, Math.min(dates.length - 1, Math.round(((px - L) / (W - L - R)) * (dates.length - 1)))));
   return (
     <div className="chart" ref={box} style={{ height: H }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label} onPointerMove={find} onPointerDown={find} onPointerLeave={off} onPointerCancel={off}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label} {...on}>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--line)" />
@@ -91,7 +87,7 @@ export function Lines({ label, dates, lines, format, tick = format, log, height 
         <rect x={L} y={T} width={W - L - R} height={H - T - B} fill="transparent" />
       </svg>
       {at !== null && (
-        <div className="tip" style={x(at) > W * 0.55 ? { right: W - x(at) + 12, top: T } : { left: x(at) + 12, top: T }}>
+        <Tip x={x(at)} top={T} width={W}>
           <strong>{date(dates[at])}</strong>
           <dl>
             {named.map((l) => (
@@ -104,7 +100,7 @@ export function Lines({ label, dates, lines, format, tick = format, log, height 
               </div>
             ))}
           </dl>
-        </div>
+        </Tip>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { answersAt, CHECKS, cutShort, END, heardAt, moneyAt, phase, playback, priceAt, STEPS, tell } from "../lib/day.ts";
+import { answersAt, CHECKS, cutShort, END, headlines, heardAt, moneyAt, phase, playback, priceAt, STEPS, tell } from "../lib/day.ts";
 import { clock, clockAt, date, longDate, minuteOf, pct, pctSigned, rs, rsRound, rsShort, rsSigned, sentence } from "../lib/format.ts";
 import type { Day, Rehearsal, Story } from "../lib/types.ts";
 
@@ -143,4 +143,15 @@ test("a sale that is booked a minute after 3:10 pm still ends the day", () => {
   assert.equal(phase(s, END), "closed");
   assert.equal(say(d, END), say(r.day, END));
   assert.equal(moneyAt(r.accounts.firm, d, END, "firm"), r.accounts.firm.equity);
+});
+
+test("the hidden headlines cover everything that is said during the day", () => {
+  const all = headlines(r.day);
+  const kind = (x: { title: string; text: string[] }) => [x.title, ...x.text].join(" ").replace(/[\d.,:]+/g, "0");
+  const long = new Map(all.map((x) => [kind(x), [x.title, ...x.text].join("").length]));
+  assert.ok(all.length > 5 && all.length < 40, String(all.length));
+  for (let n = 1; n <= END; n++) {
+    const t = tell(r.day, n);
+    assert.ok([t.title, ...t.text].join("").length <= (long.get(kind(t)) ?? 0), clockAt(n));
+  }
 });
