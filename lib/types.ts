@@ -117,6 +117,8 @@ export type Snapshot = {
   v: 2;
   sent: string;
   running: boolean;
+  /** The time at which the bot starts by itself on trading days, "09:00", or nothing when it is started by hand. */
+  auto?: string | null;
   /** The next trading days. Only the bot knows the holidays. */
   sessions: string[];
   start: string;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BOOK_IDS, BOOKS, checks, isActive, levelOf, log, nameOf, openGain, resultOf, type Check } from "@/lib/day";
-import { clock, clockAt, clockOf, count, date, longDate, pctSigned, rs, rsSigned, sentence, shortDay, span, whole } from "@/lib/format";
+import { clock, clockAt, clockOf, count, date, longDate, minuteOf, pctSigned, rs, rsSigned, sentence, shortDay, span, whole } from "@/lib/format";
 import { health, ist, LAST_CHECK, moment, nextCheck, OPENS, OVER, upcoming, type Health } from "@/lib/session";
 import type { Facts, Path, Plan, Snapshot } from "@/lib/types";
 import { DayChart } from "./DayChart";
@@ -34,17 +34,25 @@ function figures(firm: Snapshot, now: number, next: string, plan: Plan | null): 
   const latest = day?.signals.at(-1);
   const mine = latest?.books.firm;
   const bot: Cell = { name: "Bot", ...BOT[h.state] };
+  const auto = firm.auto ? clock(firm.auto) : null;
+  const due = open || (next === today && firm.auto && min - OPENS >= minuteOf(firm.auto) + 5);
+  const ended = firm.notes?.day === today && firm.notes.lines.at(-1)?.[1] === "Bot stopped by hand";
   if (h.state === "running" || h.state === "trouble") bot.detail = `Updated ${ago((now - Date.parse(firm.sent)) / 1000)}`;
   else if (h.state === "silent") bot.detail = `Last update ${clock(h.since)}`;
-  else if (h.state === "off") bot.detail = open ? "The market is open" : `Start it before ${clockOf(11 * 60)}`;
-  if (h.state === "off" && open) bot.tone = "bad";
+  else if (h.state === "off" && due) bot.detail = ended ? "Stopped by hand" : open ? "The market is open" : "It has not started";
+  else if (h.state === "off") bot.detail = auto ? `Starts by itself at ${auto}` : `Start it before ${clockOf(11 * 60)}`;
+  if (h.state === "off" && due && !ended) bot.tone = "bad";
 
   let notice: Notice | null = null;
+  const when = next === today ? "today" : `on ${longDate(next).split(" ")[0]}`;
   if (h.state === "trouble") notice = { text: sentence(firm.now!.fault!), bad: true };
   else if (h.state === "silent") notice = { text: "The Mac may be asleep or offline. Open its lid and check the internet. If the bot has stopped, start it again in Terminal:", bad: true, start: true };
-  else if (h.state === "off" && open) notice = { text: "The market is open, but the bot is not running. Start it on the Mac, in Terminal:", bad: true, start: true };
+  else if (h.state === "off" && due && ended) notice = { text: "The bot was stopped by hand. To start it again today, in Terminal on the Mac:", bad: false, start: true };
+  else if (h.state === "off" && due && auto) notice = { text: `The bot should have started by itself at ${auto}. Check that the Mac is awake and logged in, with its lid open. To start it by hand, in Terminal:`, bad: true, start: true };
+  else if (h.state === "off" && due) notice = { text: "The market is open, but the bot is not running. Start it on the Mac, in Terminal:", bad: true, start: true };
   else if (h.state === "off" && day) notice = { text: "Today\u2019s record is not complete. The bot completes it the next time it starts.", bad: false };
-  else if (h.state === "off") notice = { text: `To trade ${next === today ? "today" : `on ${longDate(next).split(" ")[0]}`}, start the bot on the Mac before 11:00 am and leave the lid open. In Terminal:`, bad: false, start: true };
+  else if (h.state === "off" && auto) notice = { text: `The bot starts by itself ${when} at ${auto}. The Mac has to be on and logged in by then, with its lid open.`, bad: false };
+  else if (h.state === "off") notice = { text: `To trade ${when}, start the bot on the Mac before 11:00 am and leave the lid open. In Terminal:`, bad: false, start: true };
 
   const p = day?.path;
   const v = p?.c.at(-1);
