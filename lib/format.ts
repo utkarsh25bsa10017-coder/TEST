@@ -81,6 +81,24 @@ export function longDate(x: string): string {
   return `${DAYS[w]} ${d}\u00a0${MONTHS[m - 1]}`;
 }
 
+/** "2026-12-28" -> "Mon 28 Dec" */
+export function shortDay(x: string): string {
+  const { m, d, w } = parts(x);
+  return `${DAYS[w].slice(0, 3)} ${d}\u00a0${MONTHS[m - 1].slice(0, 3)}`;
+}
+
+/** Minutes since midnight -> "11:00 am" */
+export const clockOf = (min: number): string => clock(`${Math.floor(min / 60)}:${min % 60}`);
+
+/** A length of time for a countdown: "2 d 6 h", "5 h 12 min", "28:41" */
+export function span(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const [d, h, m] = [Math.floor(s / 86400), Math.floor(s / 3600), Math.floor(s / 60)];
+  if (d >= 2) return `${d}\u00a0d ${h % 24}\u00a0h`;
+  if (h >= 1) return `${h}\u00a0h ${m % 60}\u00a0min`;
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** Text from the bot with real minus signs and a full stop: "About -5.6%" -> "About −5.6%." */
 export const sentence = (x: string): string => x.replace(/(^|[\s(])-(?=\u20b9?\d)/g, `$1${MINUS}`).replace(/([^.!?])$/, "$1.");
 

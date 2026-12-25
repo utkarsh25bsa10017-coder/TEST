@@ -1,8 +1,6 @@
 /** What the bot on the owner's Mac sends (firm/site.py). Minutes count from 9:15 am. */
 
 export type BookId = "firm" | "copy" | "chase";
-export type Tone = "good" | "warn" | "bad" | null;
-
 export type Book = {
   state: "none" | "review" | "waiting" | "open" | "closed";
   lots?: number;
@@ -24,6 +22,8 @@ export type Signal = {
   end: number | null;
   why_out: string;
   side: number;
+  /** The index at the signal. The practice run comes without index levels. */
+  level?: number;
   strike: number | null;
   expiry: string;
   lot: number | null;
@@ -78,14 +78,33 @@ export type Account = {
   line: [string, number][];
 };
 
+/** The day's log on the Mac: starts, stops and faults. */
+export type Notes = { day: string; lines: [string, string][] };
+
+/** The next session as far as it is known before it opens. Its path has no prices yet, and counts from the last session's 3:15 pm price. */
+export type Plan = {
+  day: string;
+  of: string;
+  path: Path;
+  expiry?: string;
+  lot?: number;
+  /** The most that one trade may cost, and what one lot cost at the last close. */
+  cap?: number;
+  strike?: number;
+  cost?: { CE?: number; PE?: number };
+};
+
 export type Grade = { id: "trial" | "full" | "bench"; word: string; why: string };
 export type Limits = { trial: number; full: number; one_lot: number; day_loss: number; half_at: number; stop_at: number; chase: number };
-export type Said = { tone: Tone; head: string; text: string[]; of: string; more: string[] };
 export type Day = { date: string; path?: Path | null; signals: Story[] };
 
 export type Now = {
   day: string;
+  /** What the AI seats are doing, or what the bot is waiting for. */
   stage: string;
+  /** What is wrong, while something is. */
+  fault?: string;
+  expiry?: string | null;
   at?: string;
   index?: number;
   open?: number;
@@ -95,16 +114,18 @@ export type Now = {
 };
 
 export type Snapshot = {
-  v: 1;
+  v: 2;
   sent: string;
   running: boolean;
-  session: boolean;
-  next: string;
+  /** The next trading days. Only the bot knows the holidays. */
+  sessions: string[];
   start: string;
   capital: number;
   days: number;
   now: Now | null;
   heard: Answers;
+  plan: Plan | null;
+  notes: Notes | null;
   day: Day | null;
   accounts: Record<BookId, Account>;
   grade: Grade;
@@ -112,7 +133,6 @@ export type Snapshot = {
   limits: Limits & { cut: string };
   signals: Signal[];
   missed: [string, string][];
-  seats: Record<string, Said>;
 };
 
 export type AlgoTrade = { side: number; in: string; p_in: number; out: string | null; p_out: number; why: string; gross: number; net: number };
@@ -127,20 +147,20 @@ export type Bench = {
   total: Record<string, { trades: number; won: number; gross: number; net: number }>;
 };
 
-export type LiveReply =
-  | { state: "unlinked" | "new" | "locked" | "down" }
-  | { state: "ok"; at: string; firm: Snapshot | null; bench: Bench | null };
+/** What the site knows: the bot's newest messages, and the time at which it was asked. */
+export type State = { at: string; firm: Snapshot; bench: Bench | null };
 
-export type Rehearsal = {
-  made: string;
-  day: Day;
-  accounts: Record<BookId, Account>;
-  seats: Record<string, Said>;
-  signals: Signal[];
-  capital: number;
-  grade: Grade;
-  limits: Limits & { cut: string };
-  start: string;
+/** The practice run of 21 December 2026. */
+export type Rehearsal = { made: string; day: Day; accounts: Record<BookId, Account>; signals: Signal[] };
+
+/** What the monitor needs to know from the tests and the bot's settings. */
+export type Facts = {
+  /** How often a day has a signal at all. */
+  odds: string;
+  /** The share of tested trades that made money. */
+  won: number;
+  /** The names of the AI seats that review a trade. */
+  seats: Record<string, string>;
 };
 
 export type Seat = { id: string; title: string; boss: string; kind: "ai" | "code"; duty: string; sees: string[] };

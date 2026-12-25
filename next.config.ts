@@ -20,6 +20,12 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  async redirects() {
+    return [
+      { source: "/firm", destination: "/rules", permanent: false },
+      { source: "/signin", destination: "/", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

@@ -1,19 +1,8 @@
-import type { NextRequest } from "next/server";
-import { COOKIE, valid } from "@/lib/lock";
-import { reply } from "@/lib/reply";
-import { linked, NAME, readLock, redis } from "@/lib/store";
+import { find } from "@/lib/shelf";
 
-/** The whole story of one live signal, for signed-in visitors only. */
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+/** The whole story of one signal. */
+export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!/^\d{4}-\d\d-\d\d-\d{1,3}$/.test(id) || !linked()) return reply({ error: "not found" }, 404);
-  try {
-    const lock = await readLock();
-    if (!lock || !valid(lock, req.cookies.get(COOKIE)?.value, Date.now())) return reply({ error: "sign in first" }, 401);
-    const story = await redis<string | null>("HGET", `${NAME}signals`, id);
-    return story ? reply(story) : reply({ error: "not found" }, 404);
-  } catch (e) {
-    console.error("signal:", e);
-    return reply({ error: "no answer from the database" }, 503);
-  }
+  const story = /^\d{4}-\d\d-\d\d-\d{1,3}$/.test(id) ? await find(`signal:${id}`) : null;
+  return Response.json(story, { status: story ? 200 : 404, headers: { "Cache-Control": story ? "public, max-age=0, s-maxage=30" : "no-store" } });
 }

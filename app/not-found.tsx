@@ -2,11 +2,11 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <section className="lead">
-      <h1>There is no page here</h1>
+    <main>
+      <h1>Page not found</h1>
       <p>
-        <Link href="/">Go to today</Link>
+        <Link href="/">Go to the monitor</Link>
       </p>
-    </section>
+    </main>
   );
 }
