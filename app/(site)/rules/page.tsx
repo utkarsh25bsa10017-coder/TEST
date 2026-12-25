@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { STEPS } from "@/lib/day";
 import { evidence } from "@/lib/data";
-import { pct } from "@/lib/format";
+import { pct, sentence } from "@/lib/format";
 import type { Seat } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Rules" };
@@ -13,7 +13,7 @@ function Seats({ rows }: { rows: Seat[] }) {
         {rows.map((s) => (
           <tr key={s.id}>
             <th scope="row">{s.title}</th>
-            <td>{s.duty}</td>
+            <td>{sentence(s.duty)}</td>
           </tr>
         ))}
       </tbody>

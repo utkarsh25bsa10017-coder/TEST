@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useState, type RefObject } from "react";
 
 /** The width a chart is shown at, so that its text keeps its size on every screen. */
 export function useWidth(box: RefObject<HTMLElement | null>, first = 960): number {
   const [w, setW] = useState(first);
-  useEffect(() => {
+  // Measured before the first picture is shown, so that a new chart never appears at the wrong size.
+  useLayoutEffect(() => {
     if (!box.current) return;
-    const o = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
+    const fit = (width: number) => setW(Math.max(240, Math.round(width)));
+    fit(box.current.clientWidth);
+    const o = new ResizeObserver(([e]) => fit(e.contentRect.width));
     o.observe(box.current);
     return () => o.disconnect();
   }, [box]);

@@ -45,7 +45,6 @@ function Signals({ rows, chosen, choose }: { rows: Signal[]; chosen?: string; ch
       <thead>
         <tr>
           <th scope="col">Signal</th>
-          <th scope="col">Option</th>
           {BOOK_IDS.map((k) => (
             <th key={k} scope="col">
               {k === "copy" ? "No AI" : BOOKS[k]}
@@ -59,9 +58,9 @@ function Signals({ rows, chosen, choose }: { rows: Signal[]; chosen?: string; ch
             <th scope="row">
               <a href={`#${s.id}`} aria-current={s.id === chosen ? "true" : undefined} onClick={(e) => choose(e, s.id)}>
                 {date(s.day).slice(0, -5)}, {clock(s.at)}
-              </a>
+              </a>{" "}
+              <small>{nameOf(s)}</small>
             </th>
-            <td>{nameOf(s)}</td>
             {BOOK_IDS.map((k) => (
               <td key={k} className={s.books[k].net ? (s.books[k].net! > 0 ? "good" : "bad") : undefined}>
                 {outcome(s.books[k])}

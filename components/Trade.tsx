@@ -67,13 +67,13 @@ function Words({ a }: { a: Answer }) {
   return (
     <div className="words">
       {[a.summary, a.reason, ...(a.points ?? [])].filter(Boolean).map((x) => (
-        <p key={x}>{x}</p>
+        <p key={x}>{sentence(x!)}</p>
       ))}
       {more.map(
         ([name, text]) =>
           text && (
             <p key={name}>
-              {name}: {text}
+              {name}: {sentence(text)}
             </p>
           ),
       )}
@@ -190,7 +190,7 @@ export function Trade({ s, facts, heard, stage, brief = false }: Props) {
                   text && (
                     <tr key={name}>
                       <th scope="row">{name}</th>
-                      <td>{text}</td>
+                      <td>{sentence(text)}</td>
                     </tr>
                   ),
               )}
@@ -206,7 +206,7 @@ export function Trade({ s, facts, heard, stage, brief = false }: Props) {
               {s.rules.map((r) => (
                 <tr key={r.rule}>
                   <th scope="row">{r.rule}</th>
-                  <td>{r.detail}</td>
+                  <td>{sentence(r.detail)}</td>
                   <td className={r.passed ? undefined : "bad"}>{r.passed ? "Met" : "Not met"}</td>
                 </tr>
               ))}

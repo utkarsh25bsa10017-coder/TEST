@@ -353,8 +353,13 @@ tr > :last-child {
   box-shadow: 8px 0 var(--band);
 }
 .checks .hit > *,
-.chosen > th {
+.chosen a {
   font-weight: 600;
+}
+.signals a,
+.signals small {
+  display: inline-block;
+  margin-right: 10px;
 }
 .text {
   max-width: 1000px;
@@ -512,6 +517,7 @@ tr > :last-child {
 }
 .chart svg {
   display: block;
+  max-width: 100%; /* a page that is too wide, even for an instant, makes a phone zoom out and lose its place */
   touch-action: pan-y;
 }
 .chart text {
@@ -634,5 +640,19 @@ tr > :last-child {
   .numbers thead th,
   .checks thead th {
     font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .numbers,
+  .checks {
+    font-size: 12px;
+  }
+  th,
+  td {
+    padding: 6px 3px;
+  }
+  .numbers td,
+  .checks td {
+    white-space: normal;
   }
 }

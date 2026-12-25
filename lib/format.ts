@@ -94,13 +94,20 @@ export const clockOf = (min: number): string => clock(`${Math.floor(min / 60)}:$
 export function span(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   const [d, h, m] = [Math.floor(s / 86400), Math.floor(s / 3600), Math.floor(s / 60)];
-  if (d >= 2) return `${d}\u00a0d ${h % 24}\u00a0h`;
-  if (h >= 1) return `${h}\u00a0h ${m % 60}\u00a0min`;
+  if (d >= 2) return `${d}\u00a0d\u00a0${h % 24}\u00a0h`;
+  if (h >= 1) return `${h}\u00a0h\u00a0${m % 60}\u00a0min`;
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** Text from the bot with real minus signs and a full stop: "About -5.6%" -> "About −5.6%." */
-export const sentence = (x: string): string => x.replace(/(^|[\s(])-(?=\u20b9?\d)/g, `$1${MINUS}`).replace(/([^.!?])$/, "$1.");
+/** Text from the bot or an AI seat, set like the rest of the page: "it's -5.6% at 3:10 pm" -> "it’s −5.6% at 3:10 pm." */
+export function sentence(x: string): string {
+  const y = x
+    .trim()
+    .replace(/(^|[\s(])-(?=\u20b9?\d)/g, `$1${MINUS}`)
+    .replace(/(\w)'(?=\w)/g, "$1\u2019")
+    .replace(/(\d) (?=[ap]m\b)/g, "$1\u00a0");
+  return !y || /[.!?]["'\u201d\u2019)]?$/.test(y) ? y : `${y}.`;
+}
 
 export function count(n: number, one: string, many = `${one}s`): string {
   return `${whole(n)} ${n === 1 ? one : many}`;

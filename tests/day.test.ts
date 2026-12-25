@@ -21,6 +21,7 @@ test("numbers, times and dates", () => {
   assert.deepEqual([clockAt(0), clockAt(105), clockAt(355), clockOf(660), clockOf(910)].map(plain), ["9:15 am", "11:00 am", "3:10 pm", "11:00 am", "3:10 pm"]);
   assert.deepEqual([25e5, -5e7, 5e4, 0].map((x) => plain(rsRound(x))), ["₹25 lakh", "−₹5 crore", "₹50,000", "₹0"]);
   assert.deepEqual(["About zero", "It lost.", "", "-5.6% (range -₹9 to 2022-2026)"].map((x) => plain(sentence(x))), ["About zero.", "It lost.", "", "−5.6% (range −₹9 to 2022-2026)."]);
+  assert.deepEqual(["Don't wait", 'He said "no."', "Sold at 3:10 pm (late)"].map(sentence), ["Don\u2019t wait.", 'He said "no."', "Sold at 3:10\u00a0pm (late)."]);
   assert.deepEqual([54 * 36e5, 5.2 * 36e5, 28 * 6e4 + 41e3, 9e3, -5].map((x) => plain(span(x))), ["2 d 6 h", "5 h 12 min", "28:41", "0:09", "0:00"]);
   assert.equal(minuteOf("14:00"), 285);
   assert.deepEqual([date("2026-12-21"), longDate("2026-12-21"), shortDay("2026-12-28")].map(plain), ["21 Dec 2026", "Monday 21 December", "Mon 28 Dec"]);
